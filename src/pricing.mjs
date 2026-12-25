@@ -11,8 +11,8 @@
 //   Claude: cache WRITE (cache_creation_input_tokens) = 1.25x input — the 5-minute-TTL
 //        write rate. The logs don't record the TTL, so we assume 5m (what ccusage assumes too).
 //        cache READ (cache_read_input_tokens) = 0.10x input — except where Anthropic publishes
-//        a model-specific read multiplier (Opus 5.5: 0.05x, Fable 5.1: 0.025x), which the
-//        entry carries as `cacheRead` and which overrides the provider default.
+//        a model-specific read multiplier (Opus/Sonnet 5.5 and 5.6: 0.05x, Fable 5.1/5.2:
+//        0.025x), which the entry carries as `cacheRead` and which overrides the provider default.
 //   Codex (OpenAI): cache WRITE = 0 (OpenAI doesn't bill a separate cache-write step —
 //        prompt caching is automatic and free to populate). cache READ = 0.10x input,
 //        same ratio as Claude (verified against OpenAI's pricing page).
@@ -38,17 +38,23 @@ const CACHE_MULTIPLIERS = {
 // is worse than an honest "no rate." The 1M-context tier ([1m] suffix) is standard-priced
 // on current models (no long-context premium), so it shares the base rate — normalizeModel
 // strips the suffix before lookup. An optional `cacheRead` is a per-model cache-read
-// multiplier that overrides CACHE_MULTIPLIERS for that model only.
+// multiplier that overrides CACHE_MULTIPLIERS for that model only. An optional `longPrompt`
+// is a second rate card for requests whose prompt (input + cache writes + cache reads, not
+// output) is over `above` tokens: the WHOLE request bills at it, not just the excess.
 const RATES = {
   // Current models.
+  "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.025 },
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.05 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.05 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, longPrompt: { above: 100000, input: 0.5, output: 2.5 } },
+  // Previous generation, still available.
   "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.025 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.05 },
-  "claude-sonnet-5-5": { input: 2, output: 10 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.05 },
   // Sonnet 5: the $2/$10 launch price was made the standard list price (the scheduled
   // 2026-09-01 increase to $3/$15 was cancelled).
   "claude-sonnet-5": { input: 2, output: 10 },
   "claude-haiku-4-5": { input: 1, output: 5 },
-  // Previous generation, still available.
   "claude-fable-5": { input: 10, output: 50 },
   "claude-opus-5": { input: 5, output: 25 },
   "claude-opus-4-8": { input: 5, output: 25 },
@@ -68,9 +74,9 @@ const RATES = {
 // Bare aliases Claude Code sometimes writes (e.g. "sonnet") resolve to the current
 // model in that family. This is the same family→latest mapping the official tooling uses.
 const ALIASES = {
-  opus: "claude-opus-5-5",
-  sonnet: "claude-sonnet-5-5",
-  haiku: "claude-haiku-4-5",
+  opus: "claude-opus-5-6",
+  sonnet: "claude-sonnet-5-6",
+  haiku: "claude-haiku-5-5",
 };
 
 // ---------------------------------------------------------------------------
@@ -156,18 +162,21 @@ export function canonicalModelId(model, provider = "claude") {
   return id;
 }
 
-/** Per-class USD-per-million rates for a model, or null when it isn't in the table. */
-export function ratesFor(model, provider = "claude") {
+/** Per-class USD-per-million rates for a model, or null when it isn't in the table.
+ *  `promptTokens` is the request's whole prompt (input + cache writes + cache reads); it only
+ *  matters for models with a `longPrompt` rate card, and defaults to the standard card. */
+export function ratesFor(model, provider = "claude", promptTokens = 0) {
   const { rates, aliases } = tableFor(provider);
   const id = canonicalModelId(model, provider);
   const base = rates[id] || rates[aliases[id]];
   if (!base) return null;
   const mult = CACHE_MULTIPLIERS[provider] || CACHE_MULTIPLIERS.claude;
+  const card = base.longPrompt && promptTokens > base.longPrompt.above ? base.longPrompt : base;
   return {
-    input: base.input,
-    cacheWrite: base.input * mult.write,
-    cacheRead: base.input * (base.cacheRead ?? mult.read),
-    output: base.output,
+    input: card.input,
+    cacheWrite: card.input * mult.write,
+    cacheRead: card.input * (base.cacheRead ?? mult.read),
+    output: card.output,
   };
 }
 
@@ -176,9 +185,9 @@ export function ratesFor(model, provider = "claude") {
  *  `provider` selects the canonicalizer + rate table + cache multipliers (default "claude",
  *  matching aggregate()'s "absent provider ⇒ claude" convention). */
 export function costOfUsage(usage, model, provider = "claude") {
-  const r = ratesFor(model, provider);
-  if (!r) return { usd: 0, priced: false };
   const c = usageByClass(usage);
+  const r = ratesFor(model, provider, c.input + c.cacheCreate + c.cacheRead);
+  if (!r) return { usd: 0, priced: false };
   const usd =
     (c.input * r.input +
       c.cacheCreate * r.cacheWrite +

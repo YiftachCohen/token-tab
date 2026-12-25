@@ -58,14 +58,14 @@ test("dated snapshot suffix is stripped (haiku-4-5-20251001 -> haiku-4-5)", () =
 });
 
 test("bare family aliases resolve to the current model in that family", () => {
-  assert.equal(costOfUsage(oneMillion.output, "sonnet").usd, 10); // -> sonnet-5
-  assert.equal(costOfUsage(oneMillion.output, "opus").usd, 20); // -> opus-5-5
+  assert.equal(costOfUsage(oneMillion.output, "sonnet").usd, 10); // -> sonnet-5-6
+  assert.equal(costOfUsage(oneMillion.output, "opus").usd, 20); // -> opus-5-6
+  assert.equal(costOfUsage(u(1000, 0, 0, 1e6), "haiku").usd, 0.5001); // -> haiku-5-5
 });
 
 test("Sonnet 5 is priced at the $2/$10 list rate (the launch price made permanent)", () => {
   assert.equal(costOfUsage(oneMillion.input, "claude-sonnet-5").usd, 2);
   assert.equal(costOfUsage(oneMillion.output, "claude-sonnet-5").usd, 10);
-  // "sonnet" now aliases to Sonnet 5, so canonicalization + alias agree.
   assert.equal(canonicalModelId("claude-sonnet-5"), "claude-sonnet-5");
 });
 
@@ -74,6 +74,16 @@ test("per-model cache-read multipliers override the provider default", () => {
   assert.deepEqual(ratesFor("claude-opus-5-5"), { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 });
   assert.deepEqual(ratesFor("claude-fable-5-1[1m]"), { input: 10, cacheWrite: 12.5, cacheRead: 0.25, output: 50 });
   assert.equal(costOfUsage(oneMillion.cacheRead, "opus").usd, 0.2);
+});
+
+test("Haiku 5.5 bills the whole request at the higher card when the prompt is over 100K", () => {
+  // Exactly 100K is still the standard card, however large the output.
+  assert.equal(costOfUsage(u(1e5, 0, 0, 1e6), "claude-haiku-5-5").usd, 0.51);
+  // Cache writes and reads count toward prompt length.
+  assert.deepEqual(ratesFor("claude-haiku-5-5", "claude", 100001), { input: 0.5, cacheWrite: 0.625, cacheRead: 0.05, output: 2.5 });
+  assert.equal(costOfUsage(u(1, 0, 1e6, 0), "claude-haiku-5-5").usd, 0.0500005);
+  // Models without a second card ignore prompt length.
+  assert.deepEqual(ratesFor("claude-opus-5-6", "claude", 1e6), ratesFor("claude-opus-5-6"));
 });
 
 test("older still-billable models are priced (Opus 4.1 higher tier, Opus/Sonnet 4.5, Haiku 3.5)", () => {

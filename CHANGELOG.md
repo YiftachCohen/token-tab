@@ -9,6 +9,19 @@ versioning: [SemVer](https://semver.org) (0.x — minor bumps may change behavio
 
 ## [Unreleased]
 
+### Added
+- **Rates for Claude Fable 5.2 ($8/$40), Opus 5.6 ($4/$20), Sonnet 5.6 ($2/$10) and Haiku 5.5
+  ($0.10/$0.50).** Cache reads are 0.025× input on Fable 5.2, 0.05× on Opus 5.6 and Sonnet 5.6,
+  and the 0.10× default on Haiku 5.5. The bare `opus`, `sonnet` and `haiku` aliases now resolve
+  to these models.
+- **Prompt-length pricing.** Haiku 5.5 bills a request at $0.50/$2.50 when its prompt (input,
+  cache writes and cache reads together) is over 100,000 tokens. Rate entries can now carry a
+  `longPrompt` rate card, in both engines, and the drift check compares it.
+
+### Fixed
+- **Claude Sonnet 5.5 cache reads were overpriced 2×.** Anthropic prices them at 0.05× input
+  ($0.10), not the 0.10× default, so existing Sonnet 5.5 cost estimates will drop.
+
 ## [0.5.1] — 2026-09-28
 
 ### Added

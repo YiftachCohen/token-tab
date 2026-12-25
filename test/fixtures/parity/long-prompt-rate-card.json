@@ -1,0 +1,40 @@
+{
+  "name": "Haiku 5.5 long-prompt rate card: over 100K prompt tokens (cache reads and writes count, output does not) the whole request bills at $0.50/$2.50; exactly 100K stays at $0.10/$0.50 (future-dated, so windows stay idle)",
+  "now": "2026-06-01T00:00:00Z",
+  "cap": 0,
+  "records": [
+    {
+      "messageId": "la", "requestId": "rla", "model": "claude-haiku-5-5",
+      "usage": { "input_tokens": 100000, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 1000000 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "lb", "requestId": "rlb", "model": "claude-haiku-4-5",
+      "usage": { "input_tokens": 200000, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "lc", "requestId": "rlc", "model": "haiku",
+      "usage": { "input_tokens": 20000, "cache_creation_input_tokens": 40000, "cache_read_input_tokens": 60000, "output_tokens": 100000 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "ld", "requestId": "rld", "model": "us.anthropic.claude-haiku-5-5-v1:0",
+      "usage": { "input_tokens": 100001, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    }
+  ],
+  "expect": {
+    "total": 1620001,
+    "cost": {
+      "total": 1.0480005,
+      "byModel": {
+        "claude-haiku-5-5": 0.51,
+        "claude-haiku-4-5": 0.2,
+        "haiku": 0.288,
+        "us.anthropic.claude-haiku-5-5-v1:0": 0.0500005
+      },
+      "unpricedTokens": 0
+    }
+  }
+}

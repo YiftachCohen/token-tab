@@ -52,10 +52,12 @@ function parseRates(name) {
   if (src === null) return null;
   const out = {};
   for (const m of src.matchAll(
-    /"([\w.-]+)":\s*Rate\(input:\s*([\d.]+),\s*output:\s*([\d.]+)(?:,\s*cacheRead:\s*([\d.]+))?\)/g,
+    /"([\w.-]+)":\s*Rate\(input:\s*([\d.]+),\s*output:\s*([\d.]+)(?:,\s*cacheRead:\s*([\d.]+))?(?:,\s*longPrompt:\s*LongPrompt\(above:\s*(\d+),\s*input:\s*([\d.]+),\s*output:\s*([\d.]+)\))?\)/g,
   )) {
     out[m[1]] = { input: Number(m[2]), output: Number(m[3]) };
     if (m[4] !== undefined) out[m[1]].cacheRead = Number(m[4]);
+    if (m[5] !== undefined)
+      out[m[1]].longPrompt = { above: Number(m[5]), input: Number(m[6]), output: Number(m[7]) };
   }
   return out;
 }
@@ -145,6 +147,24 @@ for (const [provider, decls] of Object.entries(PROVIDERS)) {
       err(
         `[${provider}] rate drift for ${id}: JS input=${js.input}/output=${js.output}, Swift input=${sw.input}/output=${sw.output}`,
       );
+  }
+
+  // Long-prompt rate cards: same threshold (probed on both sides of it) and same rates. The
+  // huge probe also catches a card that exists only in JS.
+  for (const id of jsRated) {
+    const sw = swiftRates[id];
+    if (!sw) continue;
+    const mult = swiftMults[provider];
+    const lp = sw.longPrompt;
+    for (const prompt of lp ? [lp.above, lp.above + 1, 1e9] : [1e9]) {
+      const js = ratesFor(id, provider, prompt);
+      const card = lp && prompt > lp.above ? lp : sw;
+      const read = card.input * (sw.cacheRead ?? mult?.read);
+      if (js.input !== card.input || js.output !== card.output || (mult && js.cacheRead !== read))
+        err(
+          `[${provider}] long-prompt drift for ${id} at ${prompt} prompt tokens: JS input=${js.input}/output=${js.output}, Swift input=${card.input}/output=${card.output}`,
+        );
+    }
   }
 
   // Aliases must resolve to the same numbers (i.e. the same family-latest model).

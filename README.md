@@ -263,10 +263,12 @@ by default (no network, no key). Scope:
   Codex slug — land unpriced rather than guessed (below). All of it is there to audit
   and edit. Cache classes derive from the input rate by each vendor's multipliers:
   Anthropic bills cache **write** at 1.25× input (the 5-minute rate; logs don't record
-  the TTL) and cache **read** at 0.10×; OpenAI doesn't bill a cache-write step at all,
-  and reads at the same 0.10×. All four token classes are priced separately.
-- **`[1m]` and Bedrock ids normalize to the base model** — no long-context premium on
-  current models; `us.anthropic.<id>` reuses the same list rate.
+  the TTL) and cache **read** at 0.10×, or less where Anthropic publishes a lower
+  multiplier (0.05× on Opus and Sonnet 5.5/5.6, 0.025× on Fable 5.1/5.2); OpenAI doesn't
+  bill a cache-write step at all, and reads at the same 0.10×. All four token classes are priced separately.
+- **`[1m]` and Bedrock ids normalize to the base model** — there's no
+  long-context premium, except on Haiku 5.5, where a request with a prompt over 100K
+  tokens bills at Anthropic's higher published rates; `us.anthropic.<id>` reuses the same list rate.
 - **Unknown model ⇒ tokens counted, price not invented.** It still counts toward every
   token total; it just lands in an `unpriced` line instead of getting a guessed dollar
   figure.
