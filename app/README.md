@@ -46,7 +46,7 @@ shown — averaging two unrelated quotas would be inventing a number.
   minutes an "as of HH:MM" line appears, so a
   stale reading never reads as a live one.
 - **Codex dollars are partial, deliberately.** Every OpenAI id with a published rate is
-  in the table (the `gpt-5.6` Sol/Terra/Luna tier, `gpt-5.5`, the `gpt-5.4` family, the
+  in the table (the `gpt-6` family, the `gpt-5.6` Sol/Terra/Luna tier, `gpt-5.5`, the `gpt-5.4` family, the
   `gpt-5.x-codex` line); ids OpenAI hasn't published a rate for — a research preview, an
   internal Codex slug — have their tokens counted and stay unpriced rather than costing a
   guessed $0. That's why the Codex panel — and History, when Codex is focused — leads

@@ -8,7 +8,8 @@
 //   Claude: write = 1.25× input (5-minute-TTL cache write), read = 0.10× input — except
 //        where Anthropic publishes a model-specific read multiplier (Opus/Sonnet 5.5
 //        and 5.6: 0.05×, Fable 5.1/5.2: 0.025×), carried on the entry as `cacheRead`.
-//   Codex (OpenAI): write = 0 (no separate cache-write billing step), read = 0.10× input.
+//   Codex (OpenAI): write = 0 (the Codex parser never splits cache writes out; they
+//        price as plain input, though GPT-5.6 and later bill them higher), read = 0.10× input, or 0.05× on GPT-6.1 and later via `cacheRead`.
 //
 // Unknown models are NEVER invented a price for: `cost` returns priced:false and the
 // caller still counts the tokens. A guessed figure that disagrees with the real bill is
@@ -76,8 +77,9 @@ public struct Pricing: CostModel {
 
     // ---------------------------------------------------------------------------
     // OpenAI (Codex) rate table — kept in its own map so the Claude table above stays
-    // visually intact. Entries VERIFIED 2026-07-31 against OpenAI's per-model API docs
-    // pages (standard tier). Mirrors OPENAI_RATES in pricing.mjs.
+    // visually intact. GPT-6.x, GPT-5.6, GPT-5.5 and GPT-5.4 entries VERIFIED 2026-12-25 against
+    // OpenAI's API pricing page (standard tier, short context); the gpt-5.x-codex line 2026-07-31.
+    // Mirrors OPENAI_RATES in pricing.mjs.
     //
     // The GPT-5.6 family (Sol/Terra/Luna) went GA in Codex on 2026-07-09 and is now the bulk
     // of Codex traffic, so its absence here was not an edge case — it was most of the bill.
@@ -85,8 +87,8 @@ public struct Pricing: CostModel {
     // $2.50/$15 -> $2.00/$12, luna $1.00/$6 -> $0.20/$1.20); most third-party pricing pages
     // still quote the launch rates.
     //
-    // Cached input is 0.10x input for every entry here, which cacheMultipliers(codex) already
-    // encodes. Long-context (>272K input) surcharges are NOT modeled, consistent with the rest
+    // Cached input is 0.10x input (cacheMultipliers) unless the entry sets `cacheRead`.
+    // Long-context (>272K input) surcharges are NOT modeled, consistent with the rest
     // of the table.
     //
     // Deliberately absent (NO published rate we could verify — never guess): gpt-5.3-codex-spark
@@ -95,6 +97,14 @@ public struct Pricing: CostModel {
     // absent for a different reason — they're priced, but they aren't Codex CLI models.
     // NO entry → the caller's existing unpriced bucket.
     private static let openAIRates: [String: Rate] = [
+        "gpt-6.3-astra": Rate(input: 8.0, output: 40.0, cacheRead: 0.05),
+        "gpt-6.2-astra": Rate(input: 8.0, output: 40.0, cacheRead: 0.05),
+        "gpt-6.2-sol": Rate(input: 2.0, output: 10.0, cacheRead: 0.05),
+        "gpt-6.1-sol": Rate(input: 2.0, output: 10.0, cacheRead: 0.05),
+        "gpt-6.1-terra": Rate(input: 1.0, output: 5.0, cacheRead: 0.05),
+        "gpt-6-astra": Rate(input: 10.0, output: 50.0),
+        "gpt-6-sol": Rate(input: 2.0, output: 10.0),
+        "gpt-6-luna": Rate(input: 0.1, output: 0.5),
         "gpt-5.6-sol": Rate(input: 5.0, output: 30.0),
         "gpt-5.6-terra": Rate(input: 2.0, output: 12.0),
         "gpt-5.6-luna": Rate(input: 0.2, output: 1.2),

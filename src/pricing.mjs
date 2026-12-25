@@ -13,9 +13,10 @@
 //        cache READ (cache_read_input_tokens) = 0.10x input — except where Anthropic publishes
 //        a model-specific read multiplier (Opus/Sonnet 5.5 and 5.6: 0.05x, Fable 5.1/5.2:
 //        0.025x), which the entry carries as `cacheRead` and which overrides the provider default.
-//   Codex (OpenAI): cache WRITE = 0 (OpenAI doesn't bill a separate cache-write step —
-//        prompt caching is automatic and free to populate). cache READ = 0.10x input,
-//        same ratio as Claude (verified against OpenAI's pricing page).
+//   Codex (OpenAI): cache WRITE = 0 because the Codex parser never splits writes out; they
+//        price as plain input. OpenAI bills them at 1.25x input or more on GPT-5.6 and later,
+//        so those estimates run slightly low. cache READ = 0.10x input, except the models OpenAI prices at 0.05x
+//        (GPT-6.1 and later), which carry `cacheRead`.
 //
 // Unknown models are NEVER invented a price for. costOfUsage returns priced:false and
 // the caller still counts the tokens — "tracked tokens, untracked price." A guessed
@@ -24,8 +25,8 @@
 import { usageByClass, normalizeModel } from "./core.mjs";
 
 // Per-provider cache multipliers, relative to each model's own input rate (design
-// doc section 3). Claude keeps its historical write/read split; Codex never bills a
-// cache-write step, only a discounted cache-read.
+// doc section 3). Claude keeps its historical write/read split; the Codex
+// parser never emits cache writes, only the discounted cache-read.
 const CACHE_MULTIPLIERS = {
   claude: { write: 1.25, read: 0.1 },
   codex: { write: 0, read: 0.1 },
@@ -81,8 +82,9 @@ const ALIASES = {
 
 // ---------------------------------------------------------------------------
 // OpenAI (Codex) rate table — kept in its own map so the Claude table above
-// stays visually intact. Entries VERIFIED 2026-07-31 against OpenAI's per-model
-// API docs pages (standard tier). OpenAI model ids are already clean (no dated
+// stays visually intact. GPT-6.x, GPT-5.6, GPT-5.5 and GPT-5.4 entries VERIFIED 2026-12-25
+// against OpenAI's API pricing page (standard tier, short context); the gpt-5.x-codex line
+// 2026-07-31. OpenAI model ids are already clean (no dated
 // snapshot / region prefix to strip) — just lowercase.
 //
 // The GPT-5.6 family (Sol/Terra/Luna) went GA in Codex on 2026-07-09 and is now the
@@ -91,9 +93,8 @@ const ALIASES = {
 // (terra $2.50/$15 -> $2.00/$12, luna $1.00/$6 -> $0.20/$1.20). Most third-party
 // pricing pages still quote the launch rates; read OpenAI's own model pages.
 //
-// Cached input is 0.10x input for every entry here, which is what CACHE_MULTIPLIERS.codex
-// already encodes. Long-context (>272K input) surcharges are NOT modeled, consistent with
-// the rest of the table — see the stated tolerance in the file header.
+// Cached input is 0.10x input (CACHE_MULTIPLIERS.codex) unless the entry sets `cacheRead`.
+// Long-context (>272K input) surcharges are NOT modeled — see the stated tolerance in the file header.
 //
 // Deliberately absent (NO published rate we could verify — never guess, see file header):
 // gpt-5.3-codex-spark (research preview, "credit rates not final"), gpt-5.4-codex (no such
@@ -101,6 +102,14 @@ const ALIASES = {
 // <codex-unknown>. gpt-5.4-pro/gpt-5.5-pro are absent for a different reason — they're
 // priced, but they aren't Codex CLI models. NO entry → the caller's unpriced bucket.
 const OPENAI_RATES = {
+  "gpt-6.3-astra": { input: 8.0, output: 40.0, cacheRead: 0.05 },
+  "gpt-6.2-astra": { input: 8.0, output: 40.0, cacheRead: 0.05 },
+  "gpt-6.2-sol": { input: 2.0, output: 10.0, cacheRead: 0.05 },
+  "gpt-6.1-sol": { input: 2.0, output: 10.0, cacheRead: 0.05 },
+  "gpt-6.1-terra": { input: 1.0, output: 5.0, cacheRead: 0.05 },
+  "gpt-6-astra": { input: 10.0, output: 50.0 },
+  "gpt-6-sol": { input: 2.0, output: 10.0 },
+  "gpt-6-luna": { input: 0.1, output: 0.5 },
   "gpt-5.6-sol": { input: 5.0, output: 30.0 },
   "gpt-5.6-terra": { input: 2.0, output: 12.0 },
   "gpt-5.6-luna": { input: 0.2, output: 1.2 },
