@@ -1,0 +1,64 @@
+{
+  "name": "GPT-6 cached-input rates: 0.05x on 6.1 and later, 0.10x on the 6.0 models (future-dated, so windows stay idle)",
+  "now": "2026-06-01T00:00:00Z",
+  "cap": 0,
+  "records": [
+    {
+      "messageId": "codex:cr0", "requestId": "token:0", "model": "gpt-6.3-astra", "provider": "codex",
+      "usage": { "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000000, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "codex:cr1", "requestId": "token:0", "model": "gpt-6.2-astra", "provider": "codex",
+      "usage": { "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000000, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "codex:cr2", "requestId": "token:0", "model": "gpt-6.2-sol", "provider": "codex",
+      "usage": { "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000000, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "codex:cr3", "requestId": "token:0", "model": "gpt-6.1-sol", "provider": "codex",
+      "usage": { "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000000, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "codex:cr4", "requestId": "token:0", "model": "gpt-6.1-terra", "provider": "codex",
+      "usage": { "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000000, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "codex:cr5", "requestId": "token:0", "model": "gpt-6-astra", "provider": "codex",
+      "usage": { "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000000, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "codex:cr6", "requestId": "token:0", "model": "gpt-6-sol", "provider": "codex",
+      "usage": { "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000000, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    },
+    {
+      "messageId": "codex:cr7", "requestId": "token:0", "model": "gpt-6-luna", "provider": "codex",
+      "usage": { "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000000, "output_tokens": 0 },
+      "timestamp": "2026-06-20T12:00:00Z", "isSidechain": false
+    }
+  ],
+  "expect": {
+    "total": 8000000,
+    "cost": {
+      "total": 2.26,
+      "byModel": {
+        "gpt-6.3-astra": 0.4,
+        "gpt-6.2-astra": 0.4,
+        "gpt-6.2-sol": 0.1,
+        "gpt-6.1-sol": 0.1,
+        "gpt-6.1-terra": 0.05,
+        "gpt-6-astra": 1,
+        "gpt-6-sol": 0.2,
+        "gpt-6-luna": 0.01
+      },
+      "unpricedTokens": 0
+    }
+  }
+}

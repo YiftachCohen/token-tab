@@ -263,7 +263,7 @@ final class CoreTests: XCTestCase {
     }
 
     func testPricingSonnet5() {
-        // sonnet-5: $2/$10 list rate (the launch price made permanent). "sonnet" aliases to it.
+        // sonnet-5: $2/$10 list rate (the launch price made permanent); "sonnet" (Sonnet 5.6) costs the same.
         let direct = Pricing().cost(u(1_000_000, 0, 0, 1_000_000), model: "claude-sonnet-5")
         XCTAssertTrue(direct.priced)
         XCTAssertEqual(direct.usd, 12, accuracy: 1e-12) // 2 input + 10 output
@@ -281,6 +281,20 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(alias.usd, 0.2, accuracy: 1e-12)
         XCTAssertEqual(Fmt.modelName("claude-opus-5-5"), "Opus 5.5")
         XCTAssertEqual(Fmt.modelName("claude-fable-5-1"), "Fable 5.1")
+    }
+
+    func testPricingHaiku55LongPromptCard() {
+        // Exactly 100K prompt tokens is still the standard card, however large the output.
+        let standard = Pricing().cost(u(100_000, 0, 0, 1_000_000), model: "claude-haiku-5-5")
+        XCTAssertEqual(standard.usd, 0.51, accuracy: 1e-12)
+        // One value serves both cards from a single cached resolution; cache reads count
+        // toward prompt length.
+        let pricing = Pricing()
+        let short = pricing.cost(u(1_000, 0, 0, 1_000_000), model: "haiku")
+        let long = pricing.cost(u(1, 0, 1_000_000, 0), model: "haiku")
+        XCTAssertEqual(short.usd, 0.5001, accuracy: 1e-12)
+        XCTAssertEqual(long.usd, 0.0500005, accuracy: 1e-12)
+        XCTAssertEqual(pricing.rateResolutionCount, 1)
     }
 
     func testPricingMemoizesRepeatedModelResolution() {

@@ -6,9 +6,10 @@
 // are derived from the input rate using PER-PROVIDER multipliers (cache economics differ
 // between vendors — see `cacheMultipliers` below):
 //   Claude: write = 1.25× input (5-minute-TTL cache write), read = 0.10× input — except
-//        where Anthropic publishes a model-specific read multiplier (Opus 5.5: 0.05×,
-//        Fable 5.1: 0.025×), carried on the entry as `cacheRead`.
-//   Codex (OpenAI): write = 0 (no separate cache-write billing step), read = 0.10× input.
+//        where Anthropic publishes a model-specific read multiplier (Opus/Sonnet 5.5
+//        and 5.6: 0.05×, Fable 5.1/5.2: 0.025×), carried on the entry as `cacheRead`.
+//   Codex (OpenAI): write = 0 (the Codex parser never splits cache writes out; they
+//        price as plain input, though GPT-5.6 and later bill them higher), read = 0.10× input, or 0.05× on GPT-6.1 and later via `cacheRead`.
 //
 // Unknown models are NEVER invented a price for: `cost` returns priced:false and the
 // caller still counts the tokens. A guessed figure that disagrees with the real bill is
@@ -26,24 +27,33 @@ public struct Pricing: CostModel {
         "codex": CacheMult(write: 0, read: 0.10),
     ]
 
+    /// Second rate card for requests whose prompt (input + cache writes + cache reads, not
+    /// output) is over `above` tokens: the WHOLE request bills at it, not just the excess.
+    private struct LongPrompt { let above: Int; let input: Double; let output: Double }
+
     /// `cacheRead`, when set, is a per-model cache-read multiplier overriding the provider's.
     private struct Rate {
         let input: Double
         let output: Double
         var cacheRead: Double? = nil
+        var longPrompt: LongPrompt? = nil
     }
 
     // input / output USD per 1M tokens (Anthropic list pricing). Mirrors RATES in pricing.mjs.
     private static let rates: [String: Rate] = [
         // Current models.
+        "claude-fable-5-2": Rate(input: 8, output: 40, cacheRead: 0.025),
+        "claude-opus-5-6": Rate(input: 4, output: 20, cacheRead: 0.05),
+        "claude-sonnet-5-6": Rate(input: 2, output: 10, cacheRead: 0.05),
+        "claude-haiku-5-5": Rate(input: 0.1, output: 0.5, longPrompt: LongPrompt(above: 100000, input: 0.5, output: 2.5)),
+        // Previous generation, still available.
         "claude-fable-5-1": Rate(input: 10, output: 50, cacheRead: 0.025),
         "claude-opus-5-5": Rate(input: 4, output: 20, cacheRead: 0.05),
-        "claude-sonnet-5-5": Rate(input: 2, output: 10),
+        "claude-sonnet-5-5": Rate(input: 2, output: 10, cacheRead: 0.05),
         // Sonnet 5: the $2/$10 launch price was made the standard list price (the scheduled
         // 2026-09-01 increase to $3/$15 was cancelled).
         "claude-sonnet-5": Rate(input: 2, output: 10),
         "claude-haiku-4-5": Rate(input: 1, output: 5),
-        // Previous generation, still available.
         "claude-fable-5": Rate(input: 10, output: 50),
         "claude-opus-5": Rate(input: 5, output: 25),
         "claude-opus-4-8": Rate(input: 5, output: 25),
@@ -60,15 +70,16 @@ public struct Pricing: CostModel {
     ]
 
     private static let aliases: [String: String] = [
-        "opus": "claude-opus-5-5",
-        "sonnet": "claude-sonnet-5-5",
-        "haiku": "claude-haiku-4-5",
+        "opus": "claude-opus-5-6",
+        "sonnet": "claude-sonnet-5-6",
+        "haiku": "claude-haiku-5-5",
     ]
 
     // ---------------------------------------------------------------------------
     // OpenAI (Codex) rate table — kept in its own map so the Claude table above stays
-    // visually intact. Entries VERIFIED 2026-07-31 against OpenAI's per-model API docs
-    // pages (standard tier). Mirrors OPENAI_RATES in pricing.mjs.
+    // visually intact. GPT-6.x, GPT-5.6, GPT-5.5 and GPT-5.4 entries VERIFIED 2026-12-25 against
+    // OpenAI's API pricing page (standard tier, short context); the gpt-5.x-codex line 2026-07-31.
+    // Mirrors OPENAI_RATES in pricing.mjs.
     //
     // The GPT-5.6 family (Sol/Terra/Luna) went GA in Codex on 2026-07-09 and is now the bulk
     // of Codex traffic, so its absence here was not an edge case — it was most of the bill.
@@ -76,8 +87,8 @@ public struct Pricing: CostModel {
     // $2.50/$15 -> $2.00/$12, luna $1.00/$6 -> $0.20/$1.20); most third-party pricing pages
     // still quote the launch rates.
     //
-    // Cached input is 0.10x input for every entry here, which cacheMultipliers(codex) already
-    // encodes. Long-context (>272K input) surcharges are NOT modeled, consistent with the rest
+    // Cached input is 0.10x input (cacheMultipliers) unless the entry sets `cacheRead`.
+    // Long-context (>272K input) surcharges are NOT modeled, consistent with the rest
     // of the table.
     //
     // Deliberately absent (NO published rate we could verify — never guess): gpt-5.3-codex-spark
@@ -86,6 +97,14 @@ public struct Pricing: CostModel {
     // absent for a different reason — they're priced, but they aren't Codex CLI models.
     // NO entry → the caller's existing unpriced bucket.
     private static let openAIRates: [String: Rate] = [
+        "gpt-6.3-astra": Rate(input: 8.0, output: 40.0, cacheRead: 0.05),
+        "gpt-6.2-astra": Rate(input: 8.0, output: 40.0, cacheRead: 0.05),
+        "gpt-6.2-sol": Rate(input: 2.0, output: 10.0, cacheRead: 0.05),
+        "gpt-6.1-sol": Rate(input: 2.0, output: 10.0, cacheRead: 0.05),
+        "gpt-6.1-terra": Rate(input: 1.0, output: 5.0, cacheRead: 0.05),
+        "gpt-6-astra": Rate(input: 10.0, output: 50.0),
+        "gpt-6-sol": Rate(input: 2.0, output: 10.0),
+        "gpt-6-luna": Rate(input: 0.1, output: 0.5),
         "gpt-5.6-sol": Rate(input: 5.0, output: 30.0),
         "gpt-5.6-terra": Rate(input: 2.0, output: 12.0),
         "gpt-5.6-luna": Rate(input: 0.2, output: 1.2),
@@ -142,6 +161,18 @@ public struct Pricing: CostModel {
 
     private struct ClassRates { let input, cacheWrite, cacheRead, output: Double }
 
+    /// A model's resolved rate cards. Which one applies depends on the request, so the cache
+    /// below holds both and `card(promptTokens:)` picks per record.
+    private struct ResolvedRates {
+        let standard: ClassRates
+        let long: (above: Int, rates: ClassRates)?
+
+        func card(promptTokens: Int) -> ClassRates {
+            if let long, promptTokens > long.above { return long.rates }
+            return standard
+        }
+    }
+
     /// Rate resolution canonicalizes model ids with regular expressions. A typical log has only
     /// a few model/provider pairs but many thousands of records, so retain both priced and
     /// unpriced resolutions for the life of this `Pricing` value — one aggregate()/dailyHistory()
@@ -152,7 +183,7 @@ public struct Pricing: CostModel {
         let provider: String
     }
     private enum CachedResolution {
-        case priced(ClassRates)
+        case priced(ResolvedRates)
         case unpriced
     }
     private final class ResolutionCache: @unchecked Sendable {
@@ -176,20 +207,25 @@ public struct Pricing: CostModel {
         return resolutionCache.resolutions
     }
 
-    private static func ratesFor(_ model: String, provider: String) -> ClassRates? {
+    private static func ratesFor(_ model: String, provider: String) -> ResolvedRates? {
         let id = canonicalModelId(model, provider: provider)
         let rateTable = rates(for: provider)
         let aliasTable = aliases(for: provider)
         let base = rateTable[id] ?? aliasTable[id].flatMap { rateTable[$0] }
         guard let base else { return nil }
         let mult = cacheMultipliers[provider] ?? cacheMultipliers["claude"]!
-        return ClassRates(input: base.input,
-                          cacheWrite: base.input * mult.write,
-                          cacheRead: base.input * (base.cacheRead ?? mult.read),
-                          output: base.output)
+        func classRates(input: Double, output: Double) -> ClassRates {
+            ClassRates(input: input,
+                       cacheWrite: input * mult.write,
+                       cacheRead: input * (base.cacheRead ?? mult.read),
+                       output: output)
+        }
+        return ResolvedRates(
+            standard: classRates(input: base.input, output: base.output),
+            long: base.longPrompt.map { ($0.above, classRates(input: $0.input, output: $0.output)) })
     }
 
-    private func cachedRatesFor(_ model: String, provider: String) -> ClassRates? {
+    private func cachedRatesFor(_ model: String, provider: String) -> ResolvedRates? {
         let key = ResolutionKey(model: model, provider: provider)
         resolutionCache.lock.lock()
         defer { resolutionCache.lock.unlock() }
@@ -211,7 +247,8 @@ public struct Pricing: CostModel {
     /// `provider` selects the canonicalizer + rate table + cache multipliers (default
     /// "claude", matching aggregate()'s "absent provider ⇒ claude" convention).
     public func cost(_ usage: TokenUsage, model: String, provider: String = "claude") -> (usd: Double, priced: Bool) {
-        guard let r = cachedRatesFor(model, provider: provider) else { return (0, false) }
+        guard let resolved = cachedRatesFor(model, provider: provider) else { return (0, false) }
+        let r = resolved.card(promptTokens: usage.input + usage.cacheCreate + usage.cacheRead)
         let usd = (Double(usage.input) * r.input
                    + Double(usage.cacheCreate) * r.cacheWrite
                    + Double(usage.cacheRead) * r.cacheRead

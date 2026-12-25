@@ -18,7 +18,10 @@ Input/output USD per **1M tokens** from Anthropic's published list pricing (use 
 - **List price, not promo price.** The table isn't date-aware, so an introductory
   discount would silently go stale (see the Sonnet 5 comment in `src/pricing.mjs`).
 - Cache rates are derived (write = 1.25× input, read = 0.10× input) — you only enter
-  input and output.
+  input and output, unless the pricing page lists a different cache-hit multiplier for the
+  model: then add `cacheRead` (e.g. `0.05`). Check that column every time.
+- A model priced by prompt length (Haiku 5.5) also gets a `longPrompt` rate card; its
+  1M-token coverage record then bills at that card.
 
 ## 1. Edit both engines — same entry, same spot
 

@@ -258,15 +258,19 @@ by default (no network, no key). Scope:
   aren't modeled.
 - **The rate table is [`src/pricing.mjs`](src/pricing.mjs)** — Anthropic's published
   USD-per-million list rates, plus OpenAI's for every Codex model with a published one
-  (the `gpt-5.6` Sol/Terra/Luna tier, `gpt-5.5`, the `gpt-5.4` family, and the
+  (the `gpt-6` family, the `gpt-5.6` Sol/Terra/Luna tier, `gpt-5.5`, the `gpt-5.4` family, and the
   `gpt-5.x-codex` line). Ids with no published rate — a research preview, an internal
   Codex slug — land unpriced rather than guessed (below). All of it is there to audit
   and edit. Cache classes derive from the input rate by each vendor's multipliers:
   Anthropic bills cache **write** at 1.25× input (the 5-minute rate; logs don't record
-  the TTL) and cache **read** at 0.10×; OpenAI doesn't bill a cache-write step at all,
-  and reads at the same 0.10×. All four token classes are priced separately.
-- **`[1m]` and Bedrock ids normalize to the base model** — no long-context premium on
-  current models; `us.anthropic.<id>` reuses the same list rate.
+  the TTL) and cache **read** at 0.10×, or less where Anthropic publishes a lower
+  multiplier (0.05× on Opus and Sonnet 5.5/5.6, 0.025× on Fable 5.1/5.2); on Codex,
+  cache writes are priced as plain input (OpenAI bills them higher on GPT-5.6 and later)
+  and reads at 0.10×, or 0.05× on GPT-6.1 and later.
+- **`[1m]` and Bedrock ids normalize to the base model** — `us.anthropic.<id>`
+  reuses the same list rate, and there's no long-context premium on Claude models except
+  Haiku 5.5, where a request with a prompt over 100K tokens bills at Anthropic's higher
+  published rates. OpenAI's surcharge above 272K input tokens isn't modeled.
 - **Unknown model ⇒ tokens counted, price not invented.** It still counts toward every
   token total; it just lands in an `unpriced` line instead of getting a guessed dollar
   figure.
