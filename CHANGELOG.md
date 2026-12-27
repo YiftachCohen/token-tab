@@ -9,7 +9,7 @@ versioning: [SemVer](https://semver.org) (0.x — minor bumps may change behavio
 
 ## [Unreleased]
 
-## [0.5.2] — 2026-12-25
+## [0.5.2] — 2026-12-27
 
 ### Added
 - **Rates for Claude Fable 5.2 ($8/$40), Opus 5.6 ($4/$20), Sonnet 5.6 ($2/$10) and Haiku 5.5
